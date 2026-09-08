@@ -324,10 +324,10 @@ a{color:var(--accent);text-decoration:none}
   </div>
 
   <!-- Tabs -->
-  <div class="tabbar">
-    <div class="tab-item active" data-tab="alarm">报警规则库 <span class="tab-count">79</span></div>
+    <div class="tabbar">
+    <div class="tab-item" data-tab="alarm">报警规则库 <span class="tab-count">79</span></div>
     <div class="tab-item" data-tab="nodes">知识信息节点 <span class="tab-count">85</span></div>
-    <div class="tab-item" data-tab="chains">知识图谱链路 <span class="tab-count">8</span></div>
+    <div class="tab-item active" data-tab="chains">知识图谱链路 <span class="tab-count">8</span></div>
     <div class="tab-item" data-tab="params">全局参数</div>
     <div class="tab-item" data-tab="logs">分析日志</div>
   </div>
@@ -335,7 +335,7 @@ a{color:var(--accent);text-decoration:none}
   <div class="content">
 
     <!-- ===== Tab: 报警规则库 ===== -->
-    <div class="tab-pane active" id="pane-alarm">
+    <div class="tab-pane" id="pane-alarm">
       <div class="left-panel">
         <div class="left-header">规则分类</div>
         <div class="left-search"><input placeholder="搜索规则名称 / ID / 表达式..." id="alarm-search"></div>
@@ -392,7 +392,7 @@ a{color:var(--accent);text-decoration:none}
     </div>
 
     <!-- ===== Tab: 知识图谱链路 ===== -->
-    <div class="tab-pane" id="pane-chains">
+    <div class="tab-pane active" id="pane-chains">
       <div class="left-panel">
         <div class="left-header">链路分类<button class="btn btn-outline btn-sm" onclick="switchChainView('overview')">🌳 项目总览</button></div>
         <div class="tree" id="chain-tree"></div>
@@ -402,8 +402,8 @@ a{color:var(--accent);text-decoration:none}
           <div class="right-title"><div class="right-title-icon"></div><span id="chain-title">链路1：冷却塔效率低 → 高压保护</span></div>
           <div class="right-actions">
             <div class="view-switch">
-              <button id="vs-edit" class="active" onclick="switchChainView('edit')">链路编辑</button>
-              <button id="vs-overview" onclick="switchChainView('overview')">项目总览（森林）</button>
+              <button id="vs-edit" onclick="switchChainView('edit')">链路编辑</button>
+              <button id="vs-overview" class="active" onclick="switchChainView('overview')">项目总览（森林）</button>
             </div>
             <span id="expand-btns">
               <button class="btn btn-outline btn-sm" onclick="setCollapse(false)">⊞ 展开全部</button>
@@ -415,7 +415,7 @@ a{color:var(--accent);text-decoration:none}
         </div>
 
         <!-- edit view -->
-        <div class="kg-wrap" id="chain-edit-view" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+        <div class="kg-wrap" id="chain-edit-view" style="flex:1;display:none;flex-direction:column;overflow:hidden">
           <div class="legend-bar">
             <span style="font-weight:600">层级：</span>
             <div class="legend-item"><div class="legend-swatch" style="background:var(--purple)"></div>L1 趋势</div>
@@ -436,7 +436,7 @@ a{color:var(--accent);text-decoration:none}
         </div>
 
         <!-- overview view -->
-        <div id="chain-overview-view" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+        <div id="chain-overview-view" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
           <div class="legend-bar">
             <span style="font-weight:600">结构：</span>
             <span>项目总体 → 安全/能效/维保分类 → 终端后果（L6）→ 上游成因（L5→L4/L3→L2→L1），<b>由左至右</b>反向追溯树</span>
@@ -776,7 +776,7 @@ const CHAINS = [
 const CATS=[['安全','dot-red'],['能效','dot-amber'],['维保','dot-green']];
 
 /* ===================== STATE ===================== */
-let curAlarmType='全部', curNodeLevel='全部', curChain=CHAINS[0], chainViewMode='edit', collapsedAll=true;
+let curAlarmType='全部', curNodeLevel='全部', curChain=CHAINS[0], chainViewMode='overview', collapsedAll=true;
 
 /* ===================== TABS ===================== */
 document.querySelectorAll('.tab-item').forEach(t=>t.onclick=()=>{
@@ -1159,7 +1159,7 @@ function openAIPreview(){
 /* ===================== INIT ===================== */
 renderAlarmTree();renderAlarmTable();
 renderNodeTree();renderNodeTable();
-renderChainTree();renderChainCanvas();
+renderChainTree();switchChainView('overview');
 renderLogs();
 document.getElementById('rm-type').addEventListener('change',e=>{
   document.getElementById('rm-nodetype').textContent=e.target.value==='趋势报警'?'L1 趋势特征':'L3 设备故障';
