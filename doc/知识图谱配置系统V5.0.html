@@ -48,6 +48,7 @@ a{color:var(--accent);text-decoration:none}
 .tb-stat{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-secondary)}
 .tb-stat-val{font-weight:700;color:var(--text-primary)}
 .tb-ai-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius-md);background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;font-size:12px;font-weight:600;box-shadow:var(--shadow)}
+.tb-ai-btn.sm{padding:4px 10px;font-size:12px}
 .tb-ai-btn:hover{filter:brightness(1.08)}
 
 /* Tab bar */
@@ -148,6 +149,24 @@ a{color:var(--accent);text-decoration:none}
 .htoggle.expanded{background:var(--accent);border-color:var(--accent);color:#fff}
 .hcollapsed-count{font-size:10px;color:var(--text-tertiary);margin-left:6px;white-space:nowrap}
 .hroot-card{min-width:190px}
+/* 链路编辑视图：左→右结构（根在左，子分支向右） */
+.chain-canvas-scroll{flex:1;overflow:auto;padding:24px;background:var(--bg-body)}
+#chain-canvas{display:inline-block;min-width:max-content}
+.chain-flow{display:flex;align-items:flex-start;padding:8px 4px}
+.chain-flow > .hnode.has-kids{flex:1;min-width:max-content}
+/* L1 证据列（最左）与进入根前的连接桥 */
+.chain-l1col{display:flex;flex-direction:column;align-items:center;gap:10px;padding-right:0}
+.chain-bridge{position:relative;width:36px;align-self:stretch;flex-shrink:0}
+.chain-bridge::before{content:'';position:absolute;top:0;left:50%;width:1.5px;height:100%;background:var(--border-dark);transform:translateX(-50%)}
+.chain-bridge::after{content:'';position:absolute;top:50%;left:50%;width:36px;height:1.5px;background:var(--border-dark);transform:translateY(-50%)}
+/* 链路编辑卡片：横向树用左侧色条标识层级 */
+#chain-canvas .onode-card{min-width:150px;max-width:230px;text-align:center}
+#chain-canvas .cardbd-L1{border-top:none;border-left:3px solid var(--purple)}
+#chain-canvas .cardbd-L2{border-top:none;border-left:3px solid var(--blue)}
+#chain-canvas .cardbd-L3{border-top:none;border-left:3px solid var(--red)}
+#chain-canvas .cardbd-L4{border-top:none;border-left:3px solid var(--amber)}
+#chain-canvas .cardbd-L5{border-top:none;border-left:3px solid var(--green)}
+#chain-canvas .cardbd-L6{border-top:none;border-left:3px solid var(--text-tertiary)}
 .orgtree-scroll{flex:1;overflow:auto;padding:24px;background:var(--bg-body)}
 .orgtree{display:flex;justify-content:center;min-width:fit-content}
 .onode{display:inline-flex;flex-direction:column;align-items:center;padding:0 6px;position:relative}
@@ -319,7 +338,6 @@ a{color:var(--accent);text-decoration:none}
       <div class="tb-stat">报警规则 <span class="tb-stat-val" id="stat-rules">79</span></div>
       <div class="tb-stat">知识节点 <span class="tb-stat-val" id="stat-nodes">85</span></div>
       <div class="tb-stat">链路 <span class="tb-stat-val" id="stat-chains">8</span></div>
-      <button class="tb-ai-btn" onclick="toggleAI(true)">✦ AI 助手</button>
     </div>
   </div>
 
@@ -409,8 +427,13 @@ a{color:var(--accent);text-decoration:none}
               <button class="btn btn-outline btn-sm" onclick="setCollapse(false)">⊞ 展开全部</button>
               <button class="btn btn-outline btn-sm" onclick="setCollapse(true)">⊟ 折叠全部</button>
             </span>
-            <button class="btn btn-outline btn-sm" onclick="openImport('md','知识图谱链路')">📥 导入链路(md/Excel)</button>
-            <button class="btn btn-primary btn-sm">＋ 新建链路</button>
+            <button class="btn btn-outline btn-sm" onclick="openImport('md','知识图谱链路')">📥 导入链路</button>
+            <span id="chain-actions" style="display:inline-flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="openChainModal(curChain)">✎ 编辑本链路</button>
+              <button class="btn btn-ghost-red btn-sm" onclick="deleteChain()">🗑 删除本链路</button>
+            </span>
+            <button class="btn btn-primary btn-sm" onclick="openChainModal()">＋ 新建链路</button>
+            <button class="tb-ai-btn sm" onclick="toggleAI(true)">✦ AI 助手</button>
           </div>
         </div>
 
@@ -600,6 +623,32 @@ a{color:var(--accent);text-decoration:none}
   </div>
 </div>
 
+<!-- ===== Chain create/edit modal ===== -->
+<div class="modal-overlay" id="chain-modal">
+  <div class="modal modal-wide">
+    <div class="modal-hd"><div class="modal-title">＋ 新建知识链路</div><span class="modal-close" onclick="closeChainModal()">✕</span></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-field" style="flex:2"><label class="form-label">链路名称</label><input class="form-input" id="cm-name" placeholder="如：冷却塔风机故障 → 高压停机（按「成因 → 后果」命名）"></div>
+        <div class="form-field" style="max-width:130px"><label class="form-label">分类</label>
+          <select class="form-select" id="cm-cat"><option value="安全">安全</option><option value="能效">能效</option><option value="维保">维保</option></select></div>
+        <div class="form-field" style="max-width:170px"><label class="form-label">响应等级 / SLA</label>
+          <select class="form-select" id="cm-sla"><option>P0 · 30分钟</option><option>P1 · 2小时</option><option>P2 · 1周</option><option>P3 · 2周</option></select></div>
+      </div>
+      <label class="form-label">链路内容（由左至右：成因 → 预警 → 故障 → 影响 → 后果；每一环节引用现有知识节点）</label>
+      <div id="cm-hops" style="display:flex;flex-direction:column;gap:8px;margin:8px 0 12px"></div>
+      <button class="btn btn-outline btn-sm" onclick="cmAddHop()">＋ 添加环节</button>
+      <div class="expr-preview" style="margin-top:12px"><span class="tk-cmt">// 链路路径预览（写入后进入链路编辑并同步项目总览森林）</span>
+        <div id="cm-preview" style="font-size:12px;padding-top:4px"></div></div>
+    </div>
+    <div class="modal-ft">
+      <span style="margin-right:auto;font-size:11px;color:var(--text-tertiary)">提示：保存后新增到左侧链路分类，并在「项目总览（森林）」中体现；可继续编辑/删除本链路</span>
+      <button class="btn btn-outline" onclick="closeChainModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveChain()">保存并入库</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== AI confirm preview modal ===== -->
 <div class="modal-overlay" id="ai-preview-modal">
   <div class="modal modal-wide">
@@ -688,7 +737,7 @@ const NODES = [
 const nodeMap = {}; NODES.forEach(n=>nodeMap[n[0]]=n);
 
 // 链路：树形结构（节点引用制）。children 为子分支数组；w=权重 d=延时
-const CHAINS = [
+let CHAINS = [
 {id:'C1',name:'链路1：冷却塔效率低 → 高压保护',cat:'安全',sla:'P0 · 30分钟',
  tree:{n:'PA_CT_DECLINE',w:1,d:0,children:[
    {n:'SF_CT_EFF_LOW',w:0.9,d:10,children:[
@@ -866,6 +915,7 @@ function switchChainView(m){
   document.getElementById('chain-edit-view').style.display=m==='edit'?'flex':'none';
   document.getElementById('chain-overview-view').style.display=m==='overview'?'flex':'none';
   document.getElementById('expand-btns').style.display=m==='edit'?'inline-flex':'inline-flex';
+  const ca=document.getElementById('chain-actions'); if(ca)ca.style.display=m==='edit'?'inline-flex':'none';
   if(m==='edit'){
     document.getElementById('chain-title').textContent=curChain.name;
     renderChainCanvas();
@@ -882,22 +932,152 @@ function nodeCard(id,extra=''){
     <div class="onode-name">${n[1]}</div>
     <div class="onode-id">${id}${n[4]?' · 报警'+n[4]:''}</div></div>`;
 }
+// 链路编辑：由左至右结构（根在左，子分支向右延伸），复用横向连接线 .hkids/.hchild
 function buildTree(node,depth){
   const kids=node.children||[];
-  if(!kids.length)return `<div class="onode">${nodeCard(node.n)}</div>`;
-  return `<div class="onode">${nodeCard(node.n)}
-    <div class="okids ${kids.length>1?'multi':''}">${kids.map(k=>`<div class="ochild">${buildTree(k,depth+1)}</div>`).join('')}</div></div>`;
+  const card=`<div class="hcard" style="position:relative">${nodeCard(node.n)}</div>`;
+  if(!kids.length)return `<div class="hnode">${card}</div>`;
+  return `<div class="hnode has-kids">${card}
+    <div class="hkids-wrap"><div class="hkids">${kids.map((k,i)=>`<div class="hchild">${buildTree(k,depth+1)}</div>`).join('')}</div></div></div>`;
 }
 function renderChainCanvas(){
   const c=curChain;
-  let l1row='';
+  const main=buildTree(c.tree,0);
+  let html;
   if(c.l1&&c.l1.length){
-    l1row=`<div class="onode">${c.l1.map(id=>nodeCard(id)).join('')}
-      <div class="okids"><div class="ochild">${buildTree(c.tree)}</div></div></div>`;
-    document.getElementById('chain-canvas').innerHTML=l1row;
+    // L1 趋势证据放在最左侧，再向右进入根节点与其后链条
+    html=`<div class="chain-l1col">${c.l1.map(id=>nodeCard(id)).join('')}</div>
+      <div class="chain-bridge"></div>${main}`;
   }else{
-    document.getElementById('chain-canvas').innerHTML=buildTree(c.tree);
+    html=main;
   }
+  document.getElementById('chain-canvas').innerHTML=`<div class="htree"><div class="chain-flow">${html}</div></div>`;
+}
+
+/* ===================== CHAIN CREATE / EDIT / DELETE ===================== */
+const LVL_ORDER=['L1','L2','L3','L4','L5','L6'];
+let chainEditingId=null; // 为空=新建
+function nodeSelectOptions(){
+  const by=lv=>NODES.filter(n=>n[2]===lv);
+  let h='';
+  LVL_ORDER.forEach(lv=>{
+    const opts=by(lv);
+    if(!opts.length)return;
+    h+=`<optgroup label="${lv} ${LVL_INFO[lv][1]}">`+opts.map(n=>`<option value="${n[0]}">${n[0]} ${n[1]}</option>`).join('')+`</optgroup>`;
+  });
+  return h;
+}
+function cmRender(){
+  const box=document.getElementById('cm-hops');
+  const rows=box.querySelectorAll('.cm-hop');
+  let html='';
+  rows.forEach(r=>{html+=r.outerHTML});
+  box.innerHTML=html||`<div class="cm-empty" style="font-size:11px;color:var(--text-tertiary)">尚未添加环节 —— 从上方新建链路，或点击「添加环节」从现有知识节点逐级配置。</div>`;
+  cmPreview();
+}
+function cmAddHop(nodeId){
+  const def=nodeId||NODES.find(n=>n[2]==='L2')?.[0]||NODES[0]?.[0]||'';
+  const div=document.createElement('div');
+  div.className='cm-hop'; div.style.cssText='display:flex;align-items:center;gap:6px';
+  div.innerHTML=`<select class="form-select" style="flex:1">${nodeSelectOptions()}</select>
+    <label style="font-size:11px;color:var(--text-tertiary);white-space:nowrap">权重
+      <input type="number" class="form-input" style="width:56px" step="0.05" min="0" max="1" value="0.9"></label>
+    <button class="btn btn-ghost-red btn-sm" onclick="this.parentElement.remove();cmRender()">✕</button>`;
+  const sel=div.querySelector('select');
+  sel.value=def;
+  document.getElementById('cm-hops').appendChild(div);
+  cmPreview();
+}
+function cmPreview(){
+  const names=[];
+  document.querySelectorAll('#cm-hops select').forEach(s=>{
+    const v=s.value; const n=nodeMap[v];
+    if(n)names.push(`<span class="badge ${LVL_INFO[n[2]][0]}">${n[2]}</span>${n[1]}`);
+  });
+  document.getElementById('cm-preview').innerHTML=names.length?names.map((x,i)=>`${i>0?' → ':''}${x}`).join(''):'<span style="color:var(--text-tertiary)">请添加至少 2 个环节（成因 → 后果）</span>';
+}
+function openChainModal(chain){
+  chainEditingId=chain?chain.id:null;
+  document.getElementById('chain-modal').querySelector('.modal-title').textContent=chain?'✎ 编辑链路':'＋ 新建知识链路';
+  document.getElementById('cm-name').value=chain?chain.name.replace(/^链路\d+：/,''):'';
+  document.getElementById('cm-cat').value=chain?chain.cat:'安全';
+  const sla=chain?chain.sla:'P1 · 2小时';
+  const slaSel=document.getElementById('cm-sla');
+  if(![...slaSel.options].some(o=>o.value===sla)){const o=document.createElement('option');o.value=sla;o.textContent=sla;slaSel.appendChild(o);}
+  slaSel.value=sla;
+  // 载入既有链路主路径（取每条分支的首个子节点）
+  document.getElementById('cm-hops').innerHTML='';
+  if(chain){
+    const ids=[];
+    (function walk(t){ids.push(t.n);if(t.children&&t.children.length)walk(t.children[0]);})(chain.tree);
+    ids.forEach((id,i)=>cmAddHop(id));
+  } else {
+    cmAddHop();
+  }
+  cmPreview();
+  document.getElementById('chain-modal').classList.add('show');
+}
+function closeChainModal(){document.getElementById('chain-modal').classList.remove('show')}
+function collectHops(){
+  const ids=[]; const weights=[];
+  document.querySelectorAll('#cm-hops select').forEach((s,i)=>{ids.push(s.value);const w=document.querySelectorAll('#cm-hops input[type=number]')[i];weights.push(parseFloat(w&&w.value)||0.9);});
+  return {ids,weights};
+}
+function buildLinearTree(ids,weights){
+  if(!ids.length)return null;
+  const root={n:ids[0],w:weights[0]||0.9,d:0,children:[]};
+  let cur=root;
+  for(let i=1;i<ids.length;i++){const child={n:ids[i],w:weights[i]||0.9,d:0,children:[]};cur.children.push(child);cur=child;}
+  return root;
+}
+function nextChainId(){
+  const nums=CHAINS.map(c=>{const m=c.id.match(/\d+$/);return m?parseInt(m[0]):0});
+  return 'C'+(Math.max(...nums,0)+1);
+}
+function refreshChainStats(){
+  document.getElementById('stat-chains').textContent=CHAINS.length;
+  document.querySelectorAll('.tab-count').forEach(el=>{if(el.closest('[data-tab="chains"]'))el.textContent=CHAINS.length;});
+  const ct=document.querySelector('.tab-item[data-tab="chains"] .tab-count'); if(ct)ct.textContent=CHAINS.length;
+  renderChainTree();
+  renderForest();
+}
+function saveChain(){
+  const name=(document.getElementById('cm-name').value||'').trim();
+  if(!name){alert('请填写链路名称');return;}
+  const {ids,weights}=collectHops();
+  if(ids.length<2){alert('请至少配置 2 个环节（成因 → 后果），可从下方选择现有知识节点');return;}
+  const tree=buildLinearTree(ids,weights); if(!tree)return;
+  const cat=document.getElementById('cm-cat').value;
+  const sla=document.getElementById('cm-sla').value;
+  const num=(chainEditingId&&CHAINS.find(c=>c.id===chainEditingId))?chainEditingId.match(/\d+$/)?chainEditingId.match(/\d+$/)[0]:(CHAINS.length+1):(CHAINS.length+1);
+  if(chainEditingId){
+    const idx=CHAINS.findIndex(c=>c.id===chainEditingId);
+    const c=CHAINS[idx];
+    CHAINS[idx]={id:c.id,name:'链路'+c.id.replace(/\D/g,'')+'：'+name,cat,sla,tree,l1:c.l1||[]};
+    curChain=CHAINS[idx];
+  }else{
+    const id=nextChainId();
+    const newChain={id,name:'链路'+id.replace(/\D/g,'')+'：'+name,cat,sla,tree,l1:[]};
+    CHAINS.push(newChain); curChain=newChain;
+  }
+  closeChainModal();
+  refreshChainStats();
+  renderChainTree();
+  // 保持用户当前视图；若在编辑视图则展示该链路
+  switchChainView('edit');
+  selectChain(curChain.id);
+  setTimeout(()=>alert(`✅ 链路已保存并入库：${curChain.name}\n\n· 已同步更新左侧链路分类\n· 已刷新「项目总览（森林）」结构\n· 节点沿用引用制（单一权威源）`),50);
+}
+function deleteChain(){
+  if(!curChain)return;
+  if(!confirm(`确定删除链路「${curChain.name}」？\n\n仅解除该链路的节点组织关系（节点库内容不受影响，因其为单一权威源引用制）。`))return;
+  CHAINS=CHAINS.filter(c=>c.id!==curChain.id);
+  curChain=CHAINS[0];
+  refreshChainStats();
+  renderChainTree();
+  switchChainView('edit');
+  selectChain(curChain.id);
+  setTimeout(()=>alert('✅ 链路已删除，项目总览（森林）已同步更新'),50);
 }
 
 // ===== 项目总览：全局反向追溯树，由左至右布局，节点级展开/折叠 =====
@@ -956,7 +1136,7 @@ function renderForest(){
   const rootCard=`<div class="onode-card hroot-card" style="background:linear-gradient(135deg,#0070f3,#0091ff);border:none;color:#fff;cursor:default">
     <div class="onode-tag" style="color:#ffffffcc">项目总体</div>
     <div class="onode-name" style="color:#fff">某某医院冷站</div>
-    <div class="onode-id" style="color:#ffffffaa">8 条链路 · 85 个知识节点 · 79 条报警</div></div>`;
+    <div class="onode-id" style="color:#ffffffaa">${CHAINS.length} 条链路 · ${NODES.length} 个知识节点 · ${RULES.length} 条报警</div></div>`;
   const catHtml=data.map((d,i)=>{
     const total=d.branches.reduce((s,b)=>s+countDesc(b),0);
     const key='cat'+i;
@@ -1080,40 +1260,105 @@ function renderLogs(){
     `<div class="log-item"><span class="log-time">${l[0]}</span><span class="log-stage ${NAMES[l[1]][1]}">${NAMES[l[1]][0]}</span><span class="log-msg">${l[2]}</span></div>`).join('');
 }
 
-/* ===================== IMPORT WIZARD ===================== */
+/* ===================== IMPORT WIZARD (知识图谱链路) ===================== */
+let iwMode='md'; // md=链路; 其余 obj 传入
 function openImport(fmt,obj){
-  document.getElementById('iw-obj').textContent=obj+'（'+(fmt==='md'?'md文档':'Excel模板')+'）';
+  iwMode=obj;
+  document.getElementById('iw-obj').textContent=obj+'（'+(fmt==='md'?'md/文本':'Excel模板')+'）';
   const body=document.getElementById('iw-body'),ft=document.getElementById('iw-ft');
   const setStep=n=>{[1,2,3,4].forEach(i=>{const s=document.getElementById('iw-s'+i);s.classList.toggle('active',i===n);s.classList.toggle('done',i<n)})};
   setStep(1);
-  body.innerHTML=`<div class="iw-drop" onclick="iwParse()"><div style="font-size:28px;margin-bottom:8px">📄</div>
-    <div style="font-weight:600;margin-bottom:4px">点击选择或拖拽文件到此处</div>
-    <div style="font-size:11px;color:var(--text-tertiary)">${obj==='知识图谱链路'?'支持 .md（设计方案/标准知识库表格，AI辅助解析）与 .xlsx（长表格式，一行一条边）':'支持 .xlsx 标准模板（可先下载模板）'}</div></div>
-    <div style="margin-top:12px;text-align:center"><button class="btn btn-outline btn-sm">⬇ 下载标准模板</button></div>`;
+  document.getElementById('import-modal').classList.add('show');
+  if(obj==='知识图谱链路'){
+    body.innerHTML=`<label class="form-label">选择或粘贴知识图谱链路文本（每行一条链路，用 <code>→</code> 连接节点，节点可写「ID 名称」；兼容 .md）</label>
+      <div class="iw-drop" style="cursor:default;padding:16px">
+        <div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px">
+          <input type="file" accept=".md,.txt,text/plain" class="btn btn-outline btn-sm" id="iw-file" style="cursor:pointer;padding:5px 10px;font-size:12px">
+          <button class="btn btn-outline btn-sm" onclick="iwSample()">↺ 填入示例</button>
+          <button class="btn btn-outline btn-sm" onclick="iwParse()">解析与校验</button>
+        </div>
+        <textarea id="iw-text" rows="7" placeholder="示例：${'#'} 链路：冷却塔断电 → 高压停机（安全 · P0 · 30分钟）\nTF_501 冷却塔风机电流趋势下降 → PA_CT_DECLINE 冷却塔效率下降预警 → SF_CT_EFF_LOW 冷却塔效率低 → IM_SAFETY_HIGH_PRESSURE 冷机高压保护风险 → PC_EQUIP_SHUTDOWN 制冷中断" style="width:100%;box-sizing:border-box;font-size:12px"></textarea>
+      </div>`;
+    document.getElementById('iw-file').addEventListener('change',e=>{
+      const f=e.target.files[0];if(!f)return;
+      const r=new FileReader();r.onload=()=>{document.getElementById('iw-text').value=r.result};r.readAsText(f);
+    });
+  } else {
+    body.innerHTML=`<div class="iw-drop" style="cursor:default"><div style="font-size:28px;margin-bottom:8px">📄</div>
+      <div style="font-weight:600;margin-bottom:4px">批量导入 ${obj}</div>
+      <div style="font-size:11px;color:var(--text-tertiary)">（演示：请到「知识图谱链路」页使用链路导入向导）</div></div>`;
+  }
   ft.innerHTML=`<button class="btn btn-outline" onclick="closeModal('import-modal')">取消</button>`;
+}
+function iwSample(){
+  document.getElementById('iw-text').value=
+`# 链路：冷却水温度超高 → 冷机高压保护（安全 · P0 · 30分钟）
+TF_502 冷却塔进出水温差趋势缩小 → PA_CT_DECLINE 冷却塔效率下降预警 → SF_CT_EFF_LOW 冷却塔效率低 → DF_COND_HIGH_PRESSURE 冷凝压力过高 → IM_SAFETY_HIGH_PRESSURE 冷机高压保护风险 → PC_EQUIP_SHUTDOWN 制冷中断
+
+# 链路：蒸发器结垢 → 系统能效低（能效 · P2 · 1周）
+TF_505 冷冻水小温差趋势上升 → PA_EVAP_FOULING 蒸发器换热效率下降预警 → SF_EVAP_FOUL 蒸发器结垢 → IM_SYS_COP_LOW 系统能效低 → PC_CONTRACT_KPI_FAIL 合同能效不达标`;
+  iwParse();
+}
+function normId(x){return (x||'').trim()}
+function parseChainText(txt){
+  const chains=[]; const lines=String(txt||'').split(/\r?\n/);
+  let cur=null;
+  lines.forEach(line=>{
+    const s=line.trim(); if(!s||s.startsWith('//'))return;
+    // 头部：# 链路：名称（分类 · SLA）
+    if(s.startsWith('#')){
+      const meta=s.replace(/^#+\s*/,'').replace(/^链路[:：]?\s*/,'');
+      const m=meta.match(/^(.*?)[（(](.*?)[)）]$/);
+      const name=(m?m[1]:meta).trim();
+      let cat='安全',sla='P1 · 2小时';
+      if(m){const tag=m[2];if(/能效/.test(tag))cat='能效';else if(/维保/.test(tag))cat='维保';const sm=tag.match(/P\d\s*·\s*[^，,，、]*/);if(sm)sla=sm[0].trim();}
+      if(name){cur={name,cat,sla,ids:[]};chains.push(cur);}
+      return;
+    }
+    if(!cur)return;
+    s.split('→').forEach(part=>{
+      const seg=normId(part);if(!seg)return;
+      const first=seg.split(/\s+/)[0]; // ID 或 名称首词
+      // 匹配已有节点：优先按 ID；否则按名称包含
+      let hit=nodeMap[first]||NODES.find(n=>n[1]===seg||seg.startsWith(n[0]))||NODES.find(n=>seg.includes(n[1])||n[1].includes(seg));
+      if(hit)cur.ids.push(hit[0]);
+    });
+  });
+  return chains.filter(c=>c.ids.length>=2);
 }
 function iwParse(){
   const setStep=n=>{[1,2,3,4].forEach(i=>{const s=document.getElementById('iw-s'+i);s.classList.toggle('active',i===n);s.classList.toggle('done',i<n)})};
-  setStep(2);
-  document.getElementById('iw-body').innerHTML=`<div style="text-align:center;padding:30px"><div style="font-size:28px">🔍</div><div style="margin:8px 0">解析与校验中…</div></div>`;
-  setTimeout(()=>{
-    setStep(3);
-    document.getElementById('iw-body').innerHTML=`
-      <div class="diff-sec-title">✅ 校验通过</div>
-      <div class="diff-add">＋ 新增节点 <b>4</b> 个（L2×1、L4×2、L5×1）<span style="margin-left:auto"><button class="btn btn-outline btn-sm">逐条编辑</button></span></div>
-      <div class="diff-add">＋ 新增链路 <b>2</b> 条：L2.2 冷却塔性能衰减、L2.6 设备频繁启停（含树状缩略预览）<span style="margin-left:auto"><button class="btn btn-outline btn-sm">预览</button></span></div>
-      <div class="diff-reuse">♻ 复用现有节点 <b>9</b> 个（名称精确匹配自动复用，如「冷凝压力过高 DF_COND_HIGH_PRESSURE」）</div>
-      <div class="diff-sec-title">⚠️ 需您决策（2 项）</div>
-      <div class="diff-conflict">文档节点「冷凝压力高」与库中「冷凝压力过高」相似度 0.92 —— <button class="btn btn-sm btn-outline">合并复用</button> <button class="btn btn-sm btn-outline">新建</button></div>
-      <div class="diff-conflict">链路 L2.2 缺少 L5→L6 连接 —— <button class="btn btn-sm btn-outline">接受并发布后补</button> <button class="btn btn-sm btn-outline">跳过该链路</button></div>`;
-    document.getElementById('iw-ft').innerHTML=`<button class="btn btn-outline" onclick="closeModal('import-modal')">取消</button><button class="btn btn-outline" onclick="openImport()">上一步</button><button class="btn btn-primary" onclick="iwWrite()">确认导入（事务写入，可回滚）</button>`;
-  },900);
+  const chains=parseChainText(document.getElementById('iw-text')&&document.getElementById('iw-text').value);
+  if(!chains.length){alert('未识别到有效链路（至少需 2 个相连节点）。请填写后重试，或用「填入示例」。');return;}
+  window._iwChains=chains;
+  setStep(3);
+  document.getElementById('iw-body').innerHTML=
+    `<div class="diff-sec-title">✅ 解析完成 — 共识别 <b>${chains.length}</b> 条链路</div>`+
+    chains.map((c,i)=>{const names=c.ids.map(id=>{const n=nodeMap[id];return n?`${n[2]}·${n[1]}`:id}).join(' <span class="arrow">→</span> ');
+      return `<div class="diff-add" style="align-items:flex-start">＋ 链路${i+1} <b>${c.name}</b>（${c.cat} · ${c.sla}）
+        <span style="margin-top:4px;font-size:11px;color:var(--text-secondary)">${names}</span></div>`;}).join('')+
+    `<div class="diff-reuse">♻ 全部引用既有知识节点（节点库为单一权威源，不产生重复节点）</div>
+     <div class="diff-sec-title">⚠️ 未识别节点将被自动跳过并列入下方（可忽略或改用已知节点）</div>`;
+  document.getElementById('iw-ft').innerHTML=`<button class="btn btn-outline" onclick="openImport('md','知识图谱链路')">上一步</button><button class="btn btn-primary" onclick="iwWrite()">确认导入（${chains.length} 条链路）</button>`;
 }
 function iwWrite(){
   const setStep=n=>{[1,2,3,4].forEach(i=>{const s=document.getElementById('iw-s'+i);s.classList.toggle('active',i===n);s.classList.toggle('done',i<n)})};
+  const chains=window._iwChains||[];
+  const added=[];
+  chains.forEach(c=>{
+    const id=nextChainId();
+    const tree={n:c.ids[0],w:0.9,d:0,children:[]};let node=tree;
+    for(let i=1;i<c.ids.length;i++){const ch={n:c.ids[i],w:0.9,d:0,children:[]};node.children.push(ch);node=ch;}
+    CHAINS.push({id,name:'链路'+id.replace(/\D/g,'')+'：'+c.name,cat:c.cat,sla:c.sla,tree,l1:[]});
+    added.push(c.name);
+  });
   setStep(4);
-  document.getElementById('iw-body').innerHTML=`<div style="text-align:center;padding:36px"><div style="font-size:30px">✅</div><div style="font-weight:700;margin:8px 0">导入完成</div><div style="font-size:12px;color:var(--text-secondary)">新增节点4 · 新增链路2 · 复用9 · 导入日志已生成（可回滚）</div></div>`;
-  document.getElementById('iw-ft').innerHTML=`<button class="btn btn-primary" onclick="closeModal('import-modal')">完成</button>`;
+  refreshChainStats();
+  curChain=CHAINS[CHAINS.length-1];
+  document.getElementById('iw-body').innerHTML=`<div style="text-align:center;padding:36px"><div style="font-size:30px">✅</div><div style="font-weight:700;margin:8px 0">导入完成</div><div style="font-size:12px;color:var(--text-secondary)">新增链路 ${added.length} 条 · 已同步左侧分类与「项目总览（森林）」</div></div>`;
+  document.getElementById('iw-ft').innerHTML=`<button class="btn btn-primary" onclick="closeModal('import-modal')">查看</button>`;
+  switchChainView('edit');
+  selectChain(curChain.id);
 }
 
 /* ===================== AI ASSISTANT ===================== */
