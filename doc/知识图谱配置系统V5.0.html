@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=1920, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>冷站知识图谱配置系统 V5.0</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -25,8 +25,14 @@
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{font-size:13px}
-body{background:var(--bg-body);color:var(--text-primary);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased}
+html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:var(--bg-body)}
+body{color:var(--text-primary);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-dark);border-radius:3px}
+/* 缩放舞台：整页固定按 1920x1080 设计，通过 JS 缩放到容器宽度/高度自适应 */
+#stage{position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;will-change:transform;background:var(--bg-body)}
+.app{width:1920px;height:1080px;display:flex;flex-direction:column;overflow:hidden;margin:0 auto}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--border-dark);border-radius:3px}
 button{font-family:inherit;cursor:pointer;border:none;background:none;font-size:inherit;color:inherit}
@@ -323,6 +329,7 @@ a{color:var(--accent);text-decoration:none}
 </style>
 </head>
 <body>
+<div id="stage">
 <div class="app">
   <!-- TopBar -->
   <div class="topbar">
@@ -660,6 +667,7 @@ a{color:var(--accent);text-decoration:none}
       <button class="btn btn-primary" onclick="closeModal('ai-preview-modal');alert('演示：事务写入节点库/链路库，操作日志标记为「AI辅助生成」')">逐项确认并写入</button>
     </div>
   </div>
+</div>
 </div>
 
 <script>
@@ -1409,6 +1417,24 @@ renderLogs();
 document.getElementById('rm-type').addEventListener('change',e=>{
   document.getElementById('rm-nodetype').textContent=e.target.value==='趋势报警'?'L1 趋势特征':'L3 设备故障';
 });
+
+/* ===================== CONTAINER ADAPTIVE SCALE ===================== */
+// 设计稿固定 1920x1080；缩放舞台以匹配容器/视口的宽高（等比 fit），用于 Axure 内联框架加载。
+function fitStage(){
+  const stage=document.getElementById('stage');
+  if(!stage)return;
+  const DESIGN_W=1920, DESIGN_H=1080;
+  const cw=Math.max(1, document.documentElement.clientWidth || window.innerWidth);
+  const ch=Math.max(1, document.documentElement.clientHeight || window.innerHeight);
+  const scale=Math.min(cw/DESIGN_W, ch/DESIGN_H);
+  stage.style.transform='scale('+scale+')';
+  // 水平/垂直居中显示（等比缩放后若有留白则居中）
+  const ox=(cw-DESIGN_W*scale)/2;
+  const oy=(ch-DESIGN_H*scale)/2;
+  stage.style.left=Math.max(0,ox)+'px';
+  stage.style.top=Math.max(0,oy)+'px';
+}
+if(typeof window!=='undefined'){fitStage();window.addEventListener('resize',fitStage);window.addEventListener('orientationchange',fitStage);}
 </script>
 </body>
 </html>
